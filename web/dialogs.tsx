@@ -2,7 +2,7 @@ import { ProviderEmailForm } from './ProviderEmail.tsx';
 import { useAntigravitySignIn } from './AntigravitySignIn.tsx';
 import { ariaKeys, keyText, modKey } from './keys.ts';
 import { paletteKeys } from './keymap.ts';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo.tsx';
 import { ProviderWizard } from './ProviderWizard.tsx';
 import { mergeProvider } from './providerwizard.ts';
@@ -938,6 +938,8 @@ export function CommandPalette({ commands, extra, onRun, onClose, placeholder }:
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const label = placeholder ?? tr('Search commands');
   const shown = useMemo(() => {
     const hits = commands.map((c, i) => ({ c, i, s: score(c, q.trim()) })).filter((x) => x.s > 0);
     // Typed: best match first. Empty: one block per group, in the order the groups first appear.
@@ -979,8 +981,22 @@ export function CommandPalette({ commands, extra, onRun, onClose, placeholder }:
   let lastGroup = '';
   return (
     <Surface className="palette" onClose={onClose} aria-label={tr('Command palette')}>
-        <Input bare autoFocus className="pal-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder ?? tr('Search commands')} aria-label={placeholder ?? tr('Search commands')} spellCheck={false} />
-        <div className="pick-list pal-list" ref={listRef}>
+        <Input
+          bare
+          autoFocus
+          className="pal-input"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={label}
+          aria-label={label}
+          role="combobox"
+          aria-expanded={shown.length > 0}
+          aria-controls={shown.length > 0 ? listId : undefined}
+          aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
+          aria-autocomplete="list"
+          spellCheck={false}
+        />
+        <div className="pick-list pal-list" ref={listRef} id={listId} role={shown.length > 0 ? 'listbox' : undefined} aria-label={shown.length > 0 ? label : undefined}>
           {shown.length === 0 && <Empty center>{tr('No command matches.')}</Empty>}
           {shown.map((c, i) => {
             // Typed: one head above the tasks found by a PR and the settings found (they follow the commands).
@@ -989,7 +1005,7 @@ export function CommandPalette({ commands, extra, onRun, onClose, placeholder }:
             return (
               <div key={c.id}>
                 {head && <div className="pal-group">{head}</div>}
-                <button type="button" className={`pal-row ${i === active ? 'on' : ''}`} onMouseMove={() => setActive(i)} onClick={() => run(c)} aria-keyshortcuts={ariaKeys(c.keys ? paletteKeys(c.keys) ?? undefined : undefined)}>
+                <button type="button" id={`${listId}-${i}`} role="option" aria-selected={i === active} tabIndex={-1} className={`pal-row ${i === active ? 'on' : ''}`} onMouseMove={() => setActive(i)} onClick={() => run(c)} aria-keyshortcuts={ariaKeys(c.keys ? paletteKeys(c.keys) ?? undefined : undefined)}>
                   <span className="pal-label">{c.label}</span>
                   {c.hint && (i === active || c.id.startsWith('setting:')) && <span className="pal-hint">{keyText(c.hint)}</span>}
                   {c.keys && paletteKeys(c.keys) && (
